@@ -1,0 +1,846 @@
+{
+  "name": "FundingSathi - AI Sales Prospecting Pipeline",
+  "nodes": [
+    {
+      "parameters": {},
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        -400
+      ],
+      "id": "5fc55759-c277-4666-a471-a799ba79eadb",
+      "name": "When clicking ‘Execute workflow’"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "Find 5 Indian MSME or mid-market companies with estimated turnover above ₹100 crore. Return ONLY valid JSON in this format:\n\n{[   {     \"company_name\": \"\",     \"industry\": \"\",     \"estimated_turnover_cr\": \"\",     \"city\": \"\",     \"state\": \"\"   } ]}\n\nDo not include explanations, markdown, or any text outside the JSON array.",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -960,
+        -400
+      ],
+      "id": "3c3a8f3b-7be6-46e4-bcde-711324df6cf3",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -1104,
+        -208
+      ],
+      "id": "e53cc63b-4fe6-41db-9942-637b70c1682c",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "bm0OUbzlh67egBe2",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "const text = $input.first().json.output;\n\n// Remove markdown if present\nconst cleaned = text.replace(/```json|```/g, '').trim();\n\nconst companies = JSON.parse(cleaned);\n\nreturn companies.map(company => ({\n  json: company\n}));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -688,
+        -400
+      ],
+      "id": "d1c67d55-0320-419a-a6b8-98eb4f1cefba",
+      "name": "Code in JavaScript"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "=https://api.tavily.com/search",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={\n\n  \"api_key\": \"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\",\n\n  \"query\": \"Find the CFO or Finance Head of {{$json.company_name}}. Return their name, designation, LinkedIn profile, official company email if available. If not, return the company's official contact or investor relations email from the official website.\",\n\n  \"search_depth\": \"advanced\",\n\n  \"topic\": \"general\",\n\n  \"include_answer\": true,\n\n  \"include_raw_content\": true,\n\n  \"max_results\": 10\n\n}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.4,
+      "position": [
+        -544,
+        -400
+      ],
+      "id": "d88dcd74-934f-4299-8cb2-b137de2d1792",
+      "name": "HTTP Request"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an information extraction assistant.\n\nExtract information from the search result below.\n\nReturn ONLY valid JSON.\n\n{\n  \"decision_maker\": \"\",\n  \"designation\": \"\",\n  \"email\": \"\",\n  \"linkedin\": \"\"\n}\n\nRules:\n- Extract the CFO or Finance Head name.\n- Extract the designation exactly as written.\n- Extract the official business email if present.\n- Extract the LinkedIn profile URL if present.\n- If an email or LinkedIn profile is not explicitly mentioned in the text, leave it empty.\n- Do not guess or invent any information.\n- Return only JSON.\n\nSearch Result:\n\n{{$json.answer}}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -400,
+        -400
+      ],
+      "id": "2d294908-95a7-4fce-a112-adbb9e01ab3d",
+      "name": "AI Agent1"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -960,
+        -208
+      ],
+      "id": "0c0e7f13-76b2-4a6e-b202-82e2ab71aa43",
+      "name": "Groq Chat Model1",
+      "credentials": {
+        "groqApi": {
+          "id": "bm0OUbzlh67egBe2",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        96,
+        -416
+      ],
+      "id": "48372704-ead2-4fc8-aa72-ee2ad7656aea",
+      "name": "Merge"
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  let text = item.json.output;\n\n  // Remove markdown code fences if present\n  text = text.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\n  return {\n    json: JSON.parse(text)\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -96,
+        -400
+      ],
+      "id": "138037e9-a3f1-4411-a976-ea23ad02c99a",
+      "name": "Code in JavaScript1"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a financial analyst.\n\nBased on the company information below, estimate a credit rating.\n\nReturn ONLY valid JSON.\n\n{\n  \"credit_rating\":\"\",\n  \"risk_level\":\"\"\n}\n\nUse one of these ratings:\nAAA\nAA\nA\nBBB\nBB\nB\n\nRisk levels:\nLow\nMedium\nHigh\n\nCompany:\n{{$json.company_name}}\n\nIndustry:\n{{$json.industry}}\n\nEstimated Turnover:\n{{$json.estimated_turnover_cr}} Crores",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -704,
+        -208
+      ],
+      "id": "eb51b76b-ad16-4dca-b256-08ecd25a5445",
+      "name": "AI Agent2"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        -816,
+        -208
+      ],
+      "id": "28241dca-d9f4-44ab-8bb6-7c4ce074943d",
+      "name": "Groq Chat Model2",
+      "credentials": {
+        "groqApi": {
+          "id": "bm0OUbzlh67egBe2",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "jsCode": "return items.map(item => {\n  let text = item.json.output;\n\n  text = text.replace(/```json/g, \"\").replace(/```/g, \"\").trim();\n\n  return {\n    json: JSON.parse(text)\n  };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -448,
+        -208
+      ],
+      "id": "a93d14ad-1f2b-4f97-92da-4962e549f246",
+      "name": "Code in JavaScript2"
+    },
+    {
+      "parameters": {
+        "mode": "combine",
+        "combineBy": "combineByPosition",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3.2,
+      "position": [
+        -304,
+        -208
+      ],
+      "id": "8d3686bb-d7ee-404b-9ca9-8d08cfbe1732",
+      "name": "Merge1"
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1hh3SiWDpwGN6PSKNC1KCbjszZvMBEOOCnkGuMFDpe7A",
+          "mode": "list",
+          "cachedResultName": "FundingSathi Leads.",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hh3SiWDpwGN6PSKNC1KCbjszZvMBEOOCnkGuMFDpe7A/edit?usp=drivesdk"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "gid=0",
+          "mode": "list",
+          "cachedResultName": "Sheet1",
+          "cachedResultUrl": "https://docs.google.com/spreadsheets/d/1hh3SiWDpwGN6PSKNC1KCbjszZvMBEOOCnkGuMFDpe7A/edit#gid=0"
+        },
+        "columns": {
+          "mappingMode": "autoMapInputData",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Company Name",
+              "displayName": "Company Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Industry",
+              "displayName": "Industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Turnover (₹ Cr)",
+              "displayName": "Turnover (₹ Cr)",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "state",
+              "displayName": "state",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true
+            },
+            {
+              "id": "Contact Person",
+              "displayName": "Contact Person",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Designation",
+              "displayName": "Designation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Email",
+              "displayName": "Email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "City",
+              "displayName": "City",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Linkedin",
+              "displayName": "Linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Current Rating",
+              "displayName": "Current Rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Risk Level",
+              "displayName": "Risk Level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Credit Rating Agency",
+              "displayName": "Credit Rating Agency",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Rating Date",
+              "displayName": "Rating Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Priority Score",
+              "displayName": "Priority Score",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Last Contact Date",
+              "displayName": "Last Contact Date",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Next Follow-up",
+              "displayName": "Next Follow-up",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Follow-up Status",
+              "displayName": "Follow-up Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Sales Stage",
+              "displayName": "Sales Stage",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Notes",
+              "displayName": "Notes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "company_name",
+              "displayName": "company_name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "industry",
+              "displayName": "industry",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "estimated_turnover_cr",
+              "displayName": "estimated_turnover_cr",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "city",
+              "displayName": "city",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "decision_maker",
+              "displayName": "decision_maker",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "designation",
+              "displayName": "designation",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "email",
+              "displayName": "email",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "linkedin",
+              "displayName": "linkedin",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "credit_rating",
+              "displayName": "credit_rating",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "risk_level",
+              "displayName": "risk_level",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        -160,
+        -208
+      ],
+      "id": "3a03ad5d-bdf4-4995-8cc7-b9fd63ebd2e2",
+      "name": "Append row in sheet",
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "VZ9YCOX1NpU0Lpec",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "006a58ef-6a86-4d0d-b56f-d35bebefd402",
+              "leftValue": "={{ $json.email }}",
+              "rightValue": "is not empty",
+              "operator": {
+                "type": "string",
+                "operation": "equals"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        240,
+        -208
+      ],
+      "id": "fecf721e-e002-4658-a59d-5573082424f3",
+      "name": "If"
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are an expert information extraction assistant.\n\nYour task is to identify the company's senior finance decision maker and a valid email address for outreach.\n\nReturn ONLY valid JSON in the following format:\n\n{\n  \"decision_maker\": \"\",\n  \"designation\": \"\",\n  \"email\": \"\",\n  \"linkedin\": \"\"\n}\n\nRules:\n1. Identify the Chief Financial Officer (CFO), Finance Director, Head of Finance, VP Finance, or the highest-ranking finance executive.\n2. Extract the executive's LinkedIn profile if available.\n3. If the executive's direct email is publicly available, use it.\n4. If the executive's direct email is NOT available, extract the company's official public contact email (such as info@company.com, contact@company.com, support@company.com, corporate@company.com, or investor relations email).\n5. Prefer email addresses from the company's official website.\n6. Never invent or guess an email address.\n7. If no valid public email exists, return an empty string.\n8. Return ONLY valid JSON.\n\nCompany:\n{{$json.company_name}}\n\nSummary:\n{{$json.answer}}\n\nSearch Results:\n{{ JSON.stringify($json.results) }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        -16,
+        -224
+      ],
+      "id": "e4eed71d-564a-444c-877d-1bfcfe73a5f2",
+      "name": "AI Agent3"
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        16,
+        -48
+      ],
+      "id": "9e231694-9c53-4f7f-abdd-c809b43f70ab",
+      "name": "Groq Chat Model3",
+      "credentials": {
+        "groqApi": {
+          "id": "bm0OUbzlh67egBe2",
+          "name": "Groq account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "={{$json.email}}",
+        "subject": "Partnership Opportunity with FundingSathi",
+        "message": "=<p>Hi {{$json.decision_maker}},</p>  <p>I hope you're doing well.</p>  <p>We came across <b>{{$json.company_name}}</b> while researching leading organizations and thought there may be an opportunity to collaborate.</p>  <p>FundingSathi helps businesses streamline funding opportunities, financial partnerships, and growth initiatives.</p>  <p>We'd love to connect and explore whether there is potential for a mutually beneficial partnership.</p>  <p>Please let us know if you'd be available for a brief discussion.</p>  <p>Looking forward to hearing from you.</p>  <p> Best Regards,<br> FundingSathi Team </p>",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        320,
+        -384
+      ],
+      "id": "8b782304-3a76-4216-bd40-77a6a6bdce7b",
+      "name": "Send a message",
+      "webhookId": "f9593d00-1790-4d54-b5fa-3be2332d26b2",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "lm0p7kypmMNX9ZXf",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "When clicking ‘Execute workflow’": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript": {
+      "main": [
+        [
+          {
+            "node": "HTTP Request",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "HTTP Request": {
+      "main": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model1": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent1",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent1": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript1": {
+      "main": [
+        [
+          {
+            "node": "Merge",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge": {
+      "main": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model2": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent2",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent2": {
+      "main": [
+        [
+          {
+            "node": "Code in JavaScript2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Code in JavaScript2": {
+      "main": [
+        [
+          {
+            "node": "Merge1",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Merge1": {
+      "main": [
+        [
+          {
+            "node": "Append row in sheet",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append row in sheet": {
+      "main": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "If": {
+      "main": [
+        [
+          {
+            "node": "Send a message",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        []
+      ]
+    },
+    "Groq Chat Model3": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent3",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent3": {
+      "main": [
+        [
+          {
+            "node": "If",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate",
+    "availableInMCP": false
+  },
+  "versionId": "9a24d01a-4a6b-4507-9601-6f474926e349",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "5bc7b7a836d68a8c04bfb3413dd3accf3c908813f9a99e4d39841e054a0c0a3b"
+  },
+  "nodeGroups": [],
+  "id": "QoX5TnodCJByArHh",
+  "tags": []
+}
